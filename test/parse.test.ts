@@ -1,5 +1,7 @@
-import { PassThrough, Readable } from 'node:stream';
+import { createReadStream } from 'node:fs';
+import { PassThrough, pipeline, Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
+import { createGunzip, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import xml, { parse, type ParseOptions, type XmlNode } from '../src/index.js';
 
@@ -114,6 +116,40 @@ describe('eachAsync', () => {
     });
     expect(seen).toEqual(['1', '2']);
     expect(maxActive).toBe(1);
+  });
+
+  it('handles several element names in document order', async () => {
+    const doc = '<r><Song/><Song-Action/><Song/><Song-Action/></r>';
+    const parser = parse(Readable.from([doc]));
+    const seen: string[] = [];
+    let endedAfter = 0;
+    parser.on('end', () => (endedAfter = seen.length));
+    const record = async (node: XmlNode) => {
+      await delay(2);
+      seen.push(node.$name);
+    };
+    await Promise.all([parser.eachAsync('Song', record), parser.eachAsync('Song-Action', record)]);
+    expect(seen).toEqual(['Song', 'Song-Action', 'Song', 'Song-Action']);
+    expect(endedAfter).toBe(4);
+  });
+
+  it('rejects every pending call when one callback throws', async () => {
+    const parser = parse(Readable.from(['<r><a/><b/></r>']));
+    const results = await Promise.allSettled([
+      parser.eachAsync('a', () => Promise.reject(new Error('boom'))),
+      parser.eachAsync('b', () => {}),
+    ]);
+    expect(results.map((result) => result.status)).toEqual(['rejected', 'rejected']);
+  });
+
+  it('reads gzip input and reports a missing file through a pipeline', async () => {
+    const seen: string[] = [];
+    const gunzip = pipeline(Readable.from([gzipSync(PEOPLE)]), createGunzip(), () => {});
+    await parse(gunzip).eachAsync('person', (node) => seen.push(node.$.id));
+    expect(seen).toEqual(['1', '2']);
+
+    const missing = pipeline(createReadStream('/does/not/exist'), createGunzip(), () => {});
+    await expect(parse(missing).eachAsync('person', () => {})).rejects.toThrow('ENOENT');
   });
 
   it('holds the source back while a callback is pending', async () => {
