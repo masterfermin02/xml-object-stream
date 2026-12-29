@@ -132,6 +132,19 @@ Same, but waits for each callback. Returns a promise.
 
 Pause and resume the source stream.
 
+## Benchmark
+
+Reading 1,000,000 records from a 253 MB file on a GitHub Actions runner with Node.js 24:
+
+| Parser                     |   Time | Peak memory |
+| -------------------------- | -----: | ----------: |
+| **xml-each** (`eachAsync`) |  4.8 s |      185 MB |
+| `xml-flow`                 | 23.7 s |      192 MB |
+| `fast-xml-parser`          | 16.0 s |    2,913 MB |
+| `xml2js`                   | 16.4 s |    2,381 MB |
+
+`fast-xml-parser` and `xml2js` load the whole document, so their memory grows with the file. Times vary between machines. The [Benchmark workflow](https://github.com/masterfermin02/xml-object-stream/actions/workflows/benchmark.yml) has the latest results, and `npm run bench` runs a shorter version on yours.
+
 ## Credits
 
 The API and node format come from [`xml-object-stream`](https://www.npmjs.com/package/xml-object-stream) by Sean Hess and Jamison Dance. This is a new implementation on top of [`saxes`](https://www.npmjs.com/package/saxes).
