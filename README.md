@@ -41,6 +41,47 @@ parser.on('error', (error) => console.error(error));
 
 Any readable stream works, including HTTP responses. Input is read as UTF-8. For another encoding, set it on the stream, for example `createReadStream(file, { encoding: 'latin1' })`.
 
+## Example: update a database from a large feed
+
+This reads a compressed catalog with two kinds of records and writes them in batches, which is much faster than one query per record:
+
+```ts
+import { createReadStream } from 'node:fs';
+import { pipeline } from 'node:stream';
+import { createGunzip } from 'node:zlib';
+import { parse, type XmlNode } from 'xml-each';
+
+function batcher(save: (rows: XmlNode[]) => Promise<void>, size = 1000) {
+  let rows: XmlNode[] = [];
+  const flush = async () => {
+    if (rows.length > 0) await save(rows);
+    rows = [];
+  };
+  const add = async (row: XmlNode) => {
+    rows.push(row);
+    if (rows.length >= size) await flush();
+  };
+  return { add, flush };
+}
+
+const songs = batcher((rows) => db.upsertSongs(rows));
+const rights = batcher((rows) => db.upsertRights(rows));
+
+// A failure to open or decompress the file rejects the promises below.
+const xml = pipeline(createReadStream('catalog.xml.gz'), createGunzip(), () => {});
+const parser = parse(xml);
+
+await Promise.all([
+  parser.eachAsync('Song', songs.add),
+  parser.eachAsync('Song-Rights', rights.add),
+]);
+await songs.flush();
+await rights.flush();
+// Everything is saved. It is now safe to delete the file or mark it as processed.
+```
+
+Use `eachAsync`, not `each`, when the callback is `async`. `each` does not wait, so `end` could fire before your writes finish, and a failed write would be an unhandled rejection.
+
 ## Node format
 
 ```xml
