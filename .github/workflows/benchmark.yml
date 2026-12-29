@@ -1,0 +1,31 @@
+name: Benchmark
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      records:
+        description: Record counts to test, separated by spaces
+        default: 100000 1000000
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Unquoted on purpose: each count is its own argument.
+      - run: node bench/run.js $RECORDS
+        env:
+          RECORDS: ${{ inputs.records || '100000 1000000' }}
