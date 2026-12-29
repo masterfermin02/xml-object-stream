@@ -7,14 +7,15 @@ npm install
 npm test
 ```
 
-| Command                 | What it does                                                |
-| ----------------------- | ----------------------------------------------------------- |
-| `npm test`              | Runs the tests with Vitest.                                 |
-| `npm run lint`          | Runs ESLint and checks formatting.                          |
-| `npm run format`        | Formats the code with Prettier.                             |
-| `npm run typecheck`     | Checks types.                                               |
-| `npm run build`         | Builds ESM, CommonJS and type declarations into `dist`.     |
-| `npm run check:package` | Checks that the built package resolves correctly for users. |
+| Command                 | What it does                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| `npm test`              | Runs the tests with Vitest.                                                           |
+| `npm run test:e2e`      | Builds and packs the library, installs it in an empty project and reads a large feed. |
+| `npm run lint`          | Runs ESLint and checks formatting.                                                    |
+| `npm run format`        | Formats the code with Prettier.                                                       |
+| `npm run typecheck`     | Checks types.                                                                         |
+| `npm run build`         | Builds ESM, CommonJS and type declarations into `dist`.                               |
+| `npm run check:package` | Checks that the built package resolves correctly for users.                           |
 
 ## Releasing
 
